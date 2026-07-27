@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>RoboBuilder — Simulate, code, and export a robot before you build it</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0d1117; color: #cdd9e5; font-family: system-ui, sans-serif; }
+  .hero { max-width: 760px; margin: 0 auto; padding: 80px 24px 40px; text-align: center; }
+  .hero h1 { font-size: 40px; margin-bottom: 12px; color: #f0f6fc; }
+  .hero p { font-size: 17px; color: #8b98a5; line-height: 1.6; }
+  .cta { display: inline-block; margin-top: 28px; padding: 14px 32px; background: #2ea043; color: white; text-decoration: none; border-radius: 8px; font-weight: 700; font-size: 15px; }
+  .features { max-width: 900px; margin: 40px auto; padding: 0 24px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .feature { background: #10151c; border: 1px solid #2b3542; border-radius: 10px; padding: 20px; }
+  .feature h3 { color: #58a6ff; font-size: 15px; margin: 0 0 8px; }
+  .feature p { font-size: 13px; color: #8b98a5; line-height: 1.5; margin: 0; }
+  .steps { max-width: 700px; margin: 50px auto; padding: 0 24px; }
+  .steps h2 { text-align: center; color: #f0f6fc; font-size: 20px; }
+  .step { display: flex; gap: 14px; margin-top: 18px; align-items: flex-start; }
+  .step-num { flex: 0 0 28px; height: 28px; border-radius: 50%; background: #58a6ff; color: #0d1117; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+  .step p { margin: 0; font-size: 14px; color: #cdd9e5; }
+  .step b { color: #f0f6fc; }
+  footer { text-align: center; padding: 40px 24px 60px; color: #5b6472; font-size: 12px; }
+</style>
+</head>
+<body>
+  <div class="hero">
+    <h1>Build a robot. Virtually first.</h1>
+    <p>Pick real components, code the behavior, and test it in a physics-simulated world — before spending a rupee on hardware. When it works, export a parts list and Arduino code to actually build it.</p>
+    <a class="cta" href="app.html">Launch the simulator →</a>
+  </div>
+
+  <div class="features">
+    <div class="feature">
+      <h3>Simulate first</h3>
+      <p>A real physics engine, not a cartoon — see how your robot actually moves, collides, and senses obstacles.</p>
+    </div>
+    <div class="feature">
+      <h3>Code visually</h3>
+      <p>Drag-and-drop blocks control the robot's behavior — no prior programming experience required to start.</p>
+    </div>
+    <div class="feature">
+      <h3>Export to real hardware</h3>
+      <p>Get a parts list with real costs and Arduino code generated from your exact design.</p>
+    </div>
+  </div>
+
+  <div class="steps">
+    <h2>How it works</h2>
+    <div class="step"><div class="step-num">1</div><p><b>Pick your parts</b> — chassis size, motor strength, wheels, and a sensor, each with real specs and cost.</p></div>
+    <div class="step"><div class="step-num">2</div><p><b>Code its behavior</b> — drag blocks like "if obstacle close, turn" to program how it reacts.</p></div>
+    <div class="step"><div class="step-num">3</div><p><b>Test it</b> — drive it through a course, see collisions and time tracked on a scorecard.</p></div>
+    <div class="step"><div class="step-num">4</div><p><b>Export</b> — download a build sheet with parts, wiring notes, and starter Arduino code.</p></div>
+  </div>
+
+  <footer>Built as a learning project — simulator accuracy is a simplification, not a substitute for real testing before deploying hardware.</footer>
+</body>
+</html>

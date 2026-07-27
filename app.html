@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>RoboBuilder — Simulator</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1117; font-family: system-ui, sans-serif; }
+  #app { display: flex; height: 100vh; width: 100vw; }
+  #viewport { position: relative; flex: 1 1 auto; min-width: 0; }
+  #viewport canvas { display: block; }
+  #editorPanel { flex: 0 0 400px; background: #10151c; border-left: 1px solid #2b3542; display: flex; flex-direction: column; overflow-y: auto; }
+  #partsPanel { padding: 14px; border-bottom: 1px solid #2b3542; }
+  #partsPanel h3 { margin: 0 0 10px; font-size: 13px; color: #58a6ff; text-transform: uppercase; letter-spacing: 0.05em; }
+  .partRow { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+  .partRow label { font-size: 12px; color: #8b98a5; flex: 0 0 90px; }
+  .partRow select { flex: 1; background: #1c2530; color: #cdd9e5; border: 1px solid #2b3542; border-radius: 5px; padding: 5px; font-size: 12px; }
+  #rebuildBtn { width: 100%; margin-top: 6px; padding: 9px; border: none; border-radius: 6px; background: #58a6ff; color: #0d1117; font-weight: 700; cursor: pointer; }
+  #specBox { margin-top: 10px; padding: 10px; background: #1c2530; border-radius: 6px; font-size: 12px; color: #cdd9e5; line-height: 1.6; }
+  #specBox b { color: #f2c94c; }
+  #savePanel { padding: 14px; border-bottom: 1px solid #2b3542; }
+  #savePanel h3 { margin: 0 0 10px; font-size: 13px; color: #58a6ff; text-transform: uppercase; letter-spacing: 0.05em; }
+  #savePanel input, #savePanel select { width: 100%; box-sizing: border-box; background: #1c2530; color: #cdd9e5; border: 1px solid #2b3542; border-radius: 5px; padding: 6px; font-size: 12px; margin-bottom: 6px; }
+  .rowBtns { display: flex; gap: 6px; margin-bottom: 6px; }
+  .rowBtns button { flex: 1; padding: 7px; border: none; border-radius: 5px; font-size: 12px; font-weight: 600; cursor: pointer; background: #2b3542; color: #cdd9e5; }
+  .galleryBtn { display: block; width: 100%; text-align: left; padding: 8px; margin-bottom: 6px; background: #1c2530; border: 1px solid #2b3542; border-radius: 5px; color: #cdd9e5; font-size: 12px; cursor: pointer; }
+  .galleryBtn:hover { border-color: #58a6ff; }
+  #toolbar { display: flex; gap: 8px; padding: 10px; border-bottom: 1px solid #2b3542; }
+  #toolbar button { flex: 1; padding: 10px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 13px; }
+  #runBtn { background: #2ea043; color: white; }
+  #stopBtn { background: #444c56; color: white; }
+  #exportBtn { background: #8957e5; color: white; }
+  #blocklyDiv { flex: 1 1 400px; min-height: 300px; }
+  #hud {
+    position: absolute; top: 12px; left: 12px; color: #cdd9e5;
+    background: rgba(13,17,23,0.75); padding: 10px 14px; border-radius: 8px;
+    font-size: 13px; line-height: 1.5; border: 1px solid #2b3542; z-index: 5;
+  }
+  #hud b { color: #58a6ff; }
+  #resetBtn { margin-top: 8px; padding: 6px 10px; border: none; border-radius: 5px; background: #d4552b; color: white; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .statusRunning { color: #f2c94c; }
+  .statusSuccess { color: #2ea043; }
+  .statusFail { color: #d4552b; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="viewport">
+    <div id="hud">
+      <b>RoboBuilder</b><br/>
+      Reach the green flag<br/>
+      Distance ahead: <b id="dist">—</b> m<br/>
+      Mode: <b id="modeText">Keyboard</b><br/>
+      Time: <b id="timeVal">0.0</b>s &nbsp;·&nbsp; Collisions: <b id="collVal">0</b><br/>
+      Status: <b id="statusVal" class="statusRunning">Running</b><br/>
+      <button id="resetBtn">Reset attempt</button>
+    </div>
+  </div>
+  <div id="editorPanel">
+    <div id="partsPanel">
+      <h3>Build your robot</h3>
+      <div class="partRow"><label>Chassis</label>
+        <select id="pChassis"><option value="small">Small</option><option value="medium" selected>Medium</option><option value="large">Large</option></select></div>
+      <div class="partRow"><label>Motor</label>
+        <select id="pMotor"><option value="weak">Weak (6V)</option><option value="standard" selected>Standard (12V)</option><option value="strong">Strong (24V)</option></select></div>
+      <div class="partRow"><label>Wheels</label>
+        <select id="pWheels"><option value="2">2-wheel</option><option value="4" selected>4-wheel</option></select></div>
+      <div class="partRow"><label>Sensor</label>
+        <select id="pSensor"><option value="none">None</option><option value="ultrasonic" selected>Ultrasonic (narrow)</option><option value="wide">Wide-cone</option></select></div>
+      <button id="rebuildBtn">Rebuild robot</button>
+      <div id="specBox"></div>
+    </div>
+    <div id="savePanel">
+      <h3>Save / load your design</h3>
+      <input id="projectNameInput" placeholder="Project name (e.g. My Bot v1)" />
+      <div class="rowBtns">
+        <button id="saveBtn">Save</button>
+        <button id="loadBtn">Load</button>
+        <button id="deleteBtn">Delete</button>
+      </div>
+      <select id="savedList"></select>
+      <h3 style="margin-top:14px;">Example gallery</h3>
+      <div id="galleryList"></div>
+    </div>
+    <div id="toolbar">
+      <button id="runBtn">Run program</button>
+      <button id="stopBtn">Stop (keyboard)</button>
+    </div>
+    <div id="toolbar">
+      <button id="exportBtn">Export build sheet</button>
+    </div>
+    <div id="blocklyDiv"></div>
+  </div>
+</div>
+
+<!-- Classic scripts: these attach THREE / CANNON / Blockly to the global window
+     object. They run first, before our ES module below, so main.js and every
+     module it imports can safely reference THREE/CANNON/Blockly as globals. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"></script>
+<script src="https://unpkg.com/blockly/blockly.min.js"></script>
+
+<!-- Our own code, as real ES modules (import/export). type="module" is deferred
+     automatically, so this runs after the three scripts above have loaded. -->
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

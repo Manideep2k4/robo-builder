@@ -96,7 +96,10 @@
      object. They run first, before our ES module below, so main.js and every
      module it imports can safely reference THREE/CANNON/Blockly as globals. -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"></script>
+<script type="module">
+  import * as CANNON from 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';
+  window.CANNON = CANNON;
+</script>
 <script src="https://unpkg.com/blockly/blockly.min.js"></script>
 
 <!-- Our own code, as real ES modules (import/export). type="module" is deferred

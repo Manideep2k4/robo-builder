@@ -23,14 +23,18 @@ export function createWorld(viewportEl) {
 
   const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.82, 0) });
   world.broadphase = new CANNON.SAPBroadphase(world);
-  world.solver.iterations = 10;
+  world.solver.iterations = 25;
 
   const groundMaterial = new CANNON.Material('ground');
   const wheelMaterial = new CANNON.Material('wheel');
   world.addContactMaterial(new CANNON.ContactMaterial(groundMaterial, wheelMaterial, { friction: 0.8, restitution: 0.0 }));
 
-  const floorBody = new CANNON.Body({ mass: 0, shape: new CANNON.Plane(), material: groundMaterial });
-  floorBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+  const floorBody = new CANNON.Body({
+    mass: 0,
+    shape: new CANNON.Box(new CANNON.Vec3(15, 0.1, 15)),
+    material: groundMaterial,
+    position: new CANNON.Vec3(0, -0.1, 0),
+  });
   world.addBody(floorBody);
 
   const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: 0x2a3441 }));

@@ -8,9 +8,9 @@ export const PARTS = {
     large: { w: 1.3, h: 0.35, l: 2.0, mass: 8, cost: 2200, label: 'Large' },
   },
   motor: {
-    weak: { force: 220, cost: 150, volt: '6V', label: 'Weak' },
-    standard: { force: 400, cost: 350, volt: '12V', label: 'Standard' },
-    strong: { force: 650, cost: 700, volt: '24V', label: 'Strong' },
+    weak: { force: 150, cost: 150, volt: '6V', label: 'Weak' },
+    standard: { force: 280, cost: 350, volt: '12V', label: 'Standard' },
+    strong: { force: 450, cost: 700, volt: '24V', label: 'Strong' },
   },
   wheels: {
     2: { cost: 200, mass: 0.4, label: '2-wheel' },

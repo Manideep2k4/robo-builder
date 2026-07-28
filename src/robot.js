@@ -49,6 +49,19 @@ export class Robot {
       position: START_POS.clone(),
     });
     this.world.addBody(this.chassisBody);
+    // Lock rotation to yaw only (turning left/right) — the chassis can no longer
+    // pitch (nose up/down) or roll (tip sideways), which eliminates flipping.
+    // This is a deliberate simplification: real robots CAN tip over under hard
+    // acceleration or on uneven ground, but since this simulator is about testing
+    // sensor/code logic rather than vehicle dynamics, removing that failure mode
+    // keeps testing predictable. Worth knowing if you ever need realistic tipping.
+    this.chassisBody.angularFactor.set(0, 1, 0);
+    // Angular damping resists unwanted spin buildup — without this, any tiny
+    // left/right force asymmetry gets amplified into an uncontrolled yaw spin,
+    // since locking rotation to yaw-only (above) removed the natural pitch/roll
+    // "give" that would otherwise absorb some of that imbalance.
+    this.chassisBody.angularDamping = 0.9;
+    this.chassisBody.linearDamping = 0.05;
     this.chassisBody.addEventListener('collide', (e) => {
       if (e.body.isObstacle && this.onWallCollision) this.onWallCollision();
     });
@@ -62,18 +75,24 @@ export class Robot {
 
     this.vehicle = new CANNON.RaycastVehicle({ chassisBody: this.chassisBody });
     const wheelOptions = {
-      radius: 0.28, directionLocal: new CANNON.Vec3(0, -1, 0), suspensionStiffness: 30,
-      suspensionRestLength: 0.3, frictionSlip: 1.6, dampingRelaxation: 2.3, dampingCompression: 4.4,
+      radius: 0.28, directionLocal: new CANNON.Vec3(0, -1, 0), suspensionStiffness: 20,
+      suspensionRestLength: 0.3, frictionSlip: 3.5, dampingRelaxation: 1.8, dampingCompression: 3.4,
       maxSuspensionForce: 100000, rollInfluence: 0.01, axleLocal: new CANNON.Vec3(1, 0, 0),
-      chassisConnectionPointLocal: new CANNON.Vec3(), maxSuspensionTravel: 0.2,
+      chassisConnectionPointLocal: new CANNON.Vec3(), maxSuspensionTravel: 0.12,
       customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true,
     };
-    // Wheel count is currently a spec/cost choice only — physics always uses a
-    // stable 4-contact layout scaled to chassis size. A real 2-wheel balancing
-    // robot needs a different control model entirely (self-balancing) — noted
-    // here as a known simplification, not silently hidden.
-    const hw = chassisSpec.w / 2, hl = chassisSpec.l / 2;
-    const wheelPositions = [[hw, 0, -hl * 0.6], [-hw, 0, -hl * 0.6], [hw, 0, hl * 0.6], [-hw, 0, hl * 0.6]];
+    // Wheel count now genuinely changes how the robot is built and controlled:
+    // - 4-wheel: car-style — front wheels steer, rear wheels drive (as before)
+    // - 2-wheel: differential/tank drive — two wheels on a single center axle,
+    //   no steering angle at all. Turning comes from spinning the wheels at
+    //   different speeds, exactly like a real two-motor robot with a caster.
+    //   This only works cleanly because we already lock pitch/roll above —
+    //   a single axle with no front/rear wheel would otherwise tip forward.
+    this.isDifferential = config.wheels === '2';
+    const hw = chassisSpec.w / 2, hl = chassisSpec.l / 2, hh = chassisSpec.h / 2;
+    const wheelPositions = this.isDifferential
+      ? [[hw, -hh, 0], [-hw, -hh, 0]]
+      : [[hw, -hh, -hl * 0.6], [-hw, -hh, -hl * 0.6], [hw, -hh, hl * 0.6], [-hw, -hh, hl * 0.6]];
     wheelPositions.forEach((pos) => { wheelOptions.chassisConnectionPointLocal.set(...pos); this.vehicle.addWheel(wheelOptions); });
     this.vehicle.addToWorld(this.world);
 
@@ -140,12 +159,22 @@ export class Robot {
     // Safety override — a real robot often has a hardware cutoff beneath the
     // "smart" code so a buggy program can't drive it straight into a wall.
     const blockForward = this.cmdThrottle > 0 && this.lastDistance < SAFE_DISTANCE;
-    const engineForce = blockForward ? 0 : this.cmdThrottle > 0 ? -this.maxForce : this.cmdThrottle < 0 ? this.maxForce : 0;
-    this.vehicle.applyEngineForce(engineForce, 2);
-    this.vehicle.applyEngineForce(engineForce, 3);
-    const steerValue = this.cmdSteer > 0 ? maxSteer : this.cmdSteer < 0 ? -maxSteer : 0;
-    this.vehicle.setSteeringValue(steerValue, 0);
-    this.vehicle.setSteeringValue(steerValue, 1);
+    const baseForce = blockForward ? 0 : this.cmdThrottle > 0 ? this.maxForce : this.cmdThrottle < 0 ? -this.maxForce : 0;
+
+    if (this.isDifferential) {
+      // Tank/differential drive: turning comes from applying more force to one
+      // side than the other, not from a steering angle — wheel 0 is right,
+      // wheel 1 is left (see build()).
+      const turnAmount = this.cmdSteer * this.maxForce * 0.6;
+      this.vehicle.applyEngineForce(baseForce - turnAmount, 0); // right wheel
+      this.vehicle.applyEngineForce(baseForce + turnAmount, 1); // left wheel
+    } else {
+      this.vehicle.applyEngineForce(baseForce, 2);
+      this.vehicle.applyEngineForce(baseForce, 3);
+      const steerValue = this.cmdSteer > 0 ? maxSteer : this.cmdSteer < 0 ? -maxSteer : 0;
+      this.vehicle.setSteeringValue(steerValue, 0);
+      this.vehicle.setSteeringValue(steerValue, 1);
+    }
   }
 
   syncMeshes() {

@@ -4,11 +4,12 @@
 
 import { GOAL_POS, GOAL_RADIUS } from './course.js';
 
-const TIME_LIMIT = 60; // seconds — fail condition
+const TIME_LIMIT = 180; // seconds — fail condition (was 60; bumped up for more breathing room while testing)
 const COLLISION_DEBOUNCE = 0.5; // seconds — avoid counting one contact 50x in a row
 
 export class Task {
   constructor() {
+    this.practiceMode = false; // when true, the timer never ends the episode — for testing/debugging logic
     this.reset();
   }
 
@@ -29,7 +30,7 @@ export class Task {
   update(delta, chassisPosition) {
     if (this.status !== 'running') return this.status;
     this.elapsed += delta;
-    if (this.elapsed >= TIME_LIMIT) this.status = 'fail';
+    if (!this.practiceMode && this.elapsed >= TIME_LIMIT) this.status = 'fail';
     const dx = chassisPosition.x - GOAL_POS.x, dz = chassisPosition.z - GOAL_POS.z;
     if (Math.sqrt(dx * dx + dz * dz) < GOAL_RADIUS) this.status = 'success';
     return this.status;

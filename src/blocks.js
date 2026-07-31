@@ -51,6 +51,28 @@ export function defineRobotBlocks() {
   Blockly.JavaScript.forBlock['robot_sensor_distance'] = function () {
     return ['robotAPI.getDistance()', Blockly.JavaScript.ORDER_ATOMIC];
   };
+
+  // "wait" pauses the program for a real duration before the next block runs.
+  // This is what makes TIMED sequences possible — e.g. "move forward, wait 2
+  // seconds, turn left" — instead of everything happening instantly every
+  // frame. It compiles to `yield* __wait(seconds, robotAPI)` — see main.js for
+  // how the generator-based program runner makes this actually pause.
+  Blockly.Blocks['robot_wait'] = {
+    init: function () {
+      this.appendDummyInput()
+        .appendField('wait')
+        .appendField(new Blockly.FieldNumber(1, 0.1, 60, 0.1), 'SECONDS')
+        .appendField('seconds');
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setColour(20);
+      this.setTooltip('Holds the current move/turn for this long before continuing.');
+    },
+  };
+  Blockly.JavaScript.forBlock['robot_wait'] = function (block) {
+    const seconds = block.getFieldValue('SECONDS');
+    return `yield* __wait(${seconds}, robotAPI);\n`;
+  };
 }
 
 export const TOOLBOX = {
@@ -59,6 +81,7 @@ export const TOOLBOX = {
     { kind: 'category', name: 'Robot', colour: '210', contents: [
       { kind: 'block', type: 'robot_move' },
       { kind: 'block', type: 'robot_turn' },
+      { kind: 'block', type: 'robot_wait' },
       { kind: 'block', type: 'robot_sensor_distance' },
     ] },
     { kind: 'category', name: 'Logic', colour: '210', contents: [
@@ -83,4 +106,42 @@ export function initBlockly(containerId) {
   const workspace = Blockly.inject(containerId, { toolbox: TOOLBOX, theme: Blockly.Themes.Dark, trashcan: true });
   Blockly.serialization.workspaces.load(STARTER_PROGRAM, workspace);
   return workspace;
+}
+
+// Turns a recorded driving session — a list of {throttle, steer, duration}
+// segments — into an actual chain of blocks dropped into the workspace. This
+// is built with Blockly's block-creation API (not serialization.load, which
+// would wipe the existing workspace) so it ADDS to whatever's already there.
+export function insertRecordedProgram(workspace, segments) {
+  if (!segments.length) return;
+  let previousBlock = null;
+  let firstBlock = null;
+
+  segments.forEach((seg) => {
+    const dir = seg.throttle > 0 ? 'FORWARD' : seg.throttle < 0 ? 'BACKWARD' : 'STOP';
+    const turnDir = seg.steer > 0 ? 'LEFT' : seg.steer < 0 ? 'RIGHT' : 'STRAIGHT';
+    const seconds = Math.max(0.1, Math.round(seg.duration * 10) / 10);
+
+    const moveBlock = workspace.newBlock('robot_move');
+    moveBlock.setFieldValue(dir, 'DIR');
+    moveBlock.initSvg(); moveBlock.render();
+
+    const turnBlock = workspace.newBlock('robot_turn');
+    turnBlock.setFieldValue(turnDir, 'DIR');
+    turnBlock.initSvg(); turnBlock.render();
+
+    const waitBlock = workspace.newBlock('robot_wait');
+    waitBlock.setFieldValue(seconds, 'SECONDS');
+    waitBlock.initSvg(); waitBlock.render();
+
+    moveBlock.nextConnection.connect(turnBlock.previousConnection);
+    turnBlock.nextConnection.connect(waitBlock.previousConnection);
+
+    if (!firstBlock) firstBlock = moveBlock;
+    if (previousBlock) previousBlock.nextConnection.connect(moveBlock.previousConnection);
+    previousBlock = waitBlock;
+  });
+
+  if (firstBlock) firstBlock.moveBy(30, 320); // place below the existing program so nothing overlaps
+  workspace.render();
 }

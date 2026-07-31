@@ -52,6 +52,7 @@
       Mode: <b id="modeText">Keyboard</b><br/>
       Time: <b id="timeVal">0.0</b>s &nbsp;·&nbsp; Collisions: <b id="collVal">0</b><br/>
       Status: <b id="statusVal" class="statusRunning">Running</b><br/>
+      <label style="font-size:12px;display:block;margin-top:6px;"><input type="checkbox" id="practiceToggle"/> Practice mode (no timer)</label>
       <button id="resetBtn">Reset attempt</button>
     </div>
   </div>
@@ -84,6 +85,10 @@
     <div id="toolbar">
       <button id="runBtn">Run program</button>
       <button id="stopBtn">Stop (keyboard)</button>
+    </div>
+    <div id="toolbar">
+      <button id="recordBtn" style="background:#d4552b;color:white;">Record a drive</button>
+      <button id="stopRecordBtn" disabled>Stop &amp; convert to blocks</button>
     </div>
     <div id="toolbar">
       <button id="exportBtn">Export build sheet</button>

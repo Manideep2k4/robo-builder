@@ -4,7 +4,7 @@
 // the only file that should need major changes.
 
 import { PARTS } from './parts.js';
-import { initBlockly } from './blocks.js';
+import { initBlockly, insertRecordedProgram } from './blocks.js';
 import { createWorld } from './scene.js';
 import { buildCourse } from './course.js';
 import { Robot } from './robot.js';
@@ -20,6 +20,7 @@ const workspace = initBlockly('blocklyDiv');
 
 const task = new Task();
 const robot = new Robot(scene, world, () => task.registerCollision());
+document.getElementById('practiceToggle').addEventListener('change', (e) => { task.practiceMode = e.target.checked; });
 
 function readConfig() {
   return {
@@ -69,11 +70,32 @@ document.getElementById('rebuildBtn').addEventListener('click', () => rebuildRob
 document.getElementById('resetBtn').addEventListener('click', () => { robot.resetPosition(); task.reset(); updateScoreUI(); });
 
 // ---- Run / Stop program ----
+// Programs run as JS GENERATOR functions, not plain functions. This is what
+// makes the "wait" block actually pause instead of everything happening
+// instantly: a generator can suspend mid-execution (at a `yield`) and resume
+// exactly where it left off on a later frame. Plain if/else logic (no waits)
+// still re-runs fresh every frame, same as before — it just also naturally
+// supports the new timed-sequence style without needing two separate systems.
+function* __wait(seconds, robotAPI) {
+  let elapsed = 0;
+  while (elapsed < seconds) {
+    elapsed += robotAPI.getDelta();
+    yield;
+  }
+}
+
 let programMode = false;
-let compiledProgram = null;
+let programFactory = null; // rebuilds a fresh generator instance each time the current one finishes
+let programInstance = null;
+
 document.getElementById('runBtn').addEventListener('click', () => {
   try {
-    compiledProgram = new Function('robotAPI', Blockly.JavaScript.workspaceToCode(workspace));
+    const code = Blockly.JavaScript.workspaceToCode(workspace);
+    const src = `return (function*(){\n${code}\n})();`;
+    const buildFn = new Function('robotAPI', '__wait', src);
+    const robotAPI = robot.getRobotAPI();
+    programFactory = () => buildFn(robotAPI, __wait);
+    programInstance = programFactory();
     programMode = true;
     document.getElementById('modeText').textContent = 'Program';
   } catch (err) {
@@ -82,6 +104,7 @@ document.getElementById('runBtn').addEventListener('click', () => {
 });
 document.getElementById('stopBtn').addEventListener('click', () => {
   programMode = false;
+  programInstance = null;
   robot.cmdThrottle = 0; robot.cmdSteer = 0;
   document.getElementById('modeText').textContent = 'Keyboard';
 });
@@ -91,16 +114,54 @@ const keys = {};
 window.addEventListener('keydown', (e) => (keys[e.key.toLowerCase()] = true));
 window.addEventListener('keyup', (e) => (keys[e.key.toLowerCase()] = false));
 
-function applyControls() {
-  const robotAPI = robot.getRobotAPI();
-  if (programMode && compiledProgram) {
-    robot.cmdThrottle = 0; robot.cmdSteer = 0;
-    try { compiledProgram(robotAPI); } catch (err) { /* keep sim alive on program errors */ }
+// ---- Record & replay: drive manually, we log it, then turn it into real
+// blocks. See insertRecordedProgram in blocks.js for how the log becomes a
+// block chain. Segments merge consecutive frames with the same throttle/steer
+// into one timed chunk, so a 3-second straight drive becomes ONE move+wait
+// pair, not 180 tiny ones.
+let isRecording = false;
+let recordedSegments = [];
+let currentSegment = null;
+
+function recordFrame(delta) {
+  if (!isRecording) return;
+  if (currentSegment && currentSegment.throttle === robot.cmdThrottle && currentSegment.steer === robot.cmdSteer) {
+    currentSegment.duration += delta;
+  } else {
+    if (currentSegment) recordedSegments.push(currentSegment);
+    currentSegment = { throttle: robot.cmdThrottle, steer: robot.cmdSteer, duration: delta };
+  }
+}
+
+document.getElementById('recordBtn').addEventListener('click', () => {
+  if (programMode) { alert('Stop the running program first, then record a manual drive.'); return; }
+  isRecording = true;
+  recordedSegments = [];
+  currentSegment = null;
+  document.getElementById('recordBtn').textContent = 'Recording…';
+  document.getElementById('stopRecordBtn').disabled = false;
+});
+document.getElementById('stopRecordBtn').addEventListener('click', () => {
+  isRecording = false;
+  if (currentSegment) recordedSegments.push(currentSegment);
+  insertRecordedProgram(workspace, recordedSegments);
+  document.getElementById('recordBtn').textContent = 'Record a drive';
+  document.getElementById('stopRecordBtn').disabled = true;
+});
+
+function applyControls(delta) {
+  if (programMode && programInstance) {
+    robot.currentDelta = delta;
+    try {
+      const result = programInstance.next();
+      if (result.done) programInstance = programFactory(); // reactive logic re-runs fresh; sequential logic loops
+    } catch (err) { /* keep sim alive on program errors */ }
   } else {
     const forward = keys['arrowup'] || keys['w'], backward = keys['arrowdown'] || keys['s'];
     const left = keys['arrowleft'] || keys['a'], right = keys['arrowright'] || keys['d'];
     robot.cmdThrottle = forward ? 1 : backward ? -1 : 0;
     robot.cmdSteer = left ? 1 : right ? -1 : 0;
+    recordFrame(delta);
   }
   robot.applyPhysics();
 }
@@ -155,15 +216,15 @@ function animate() {
 
   task.update(delta, robot.chassisBody.position);
   if (task.status === 'running') {
-    applyControls();
+    applyControls(delta);
   } else {
-    robot.vehicle.applyEngineForce(0, 2);
-    robot.vehicle.applyEngineForce(0, 3);
+    robot.chassisBody.velocity.set(0, 0, 0);
+    robot.chassisBody.angularVelocity.set(0, 0, 0);
   }
   updateScoreUI();
 
   world.step(1 / 60, delta, 5);
-  robot.syncMeshes();
+  robot.syncMeshes(delta);
 
   const target = robot.chassisBody.position;
   camera.position.lerp(new THREE.Vector3(target.x, target.y + 6, target.z + 9), 0.05);

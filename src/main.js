@@ -22,6 +22,10 @@ const task = new Task();
 const robot = new Robot(scene, world, () => task.registerCollision());
 document.getElementById('practiceToggle').addEventListener('change', (e) => { task.practiceMode = e.target.checked; });
 
+let recoveryTimer = 0;
+let recoveryDirection = 1;
+let obstacleCount = 0;
+
 function readConfig() {
   return {
     chassis: document.getElementById('pChassis').value,
@@ -98,8 +102,12 @@ document.getElementById('runBtn').addEventListener('click', () => {
     programInstance = programFactory();
     programMode = true;
     document.getElementById('modeText').textContent = 'Program';
+    document.getElementById('statusVal').textContent = 'Program running';
+    document.getElementById('statusVal').className = 'statusRunning';
   } catch (err) {
     alert('Block program has an error: ' + err.message);
+    programMode = false;
+    programInstance = null;
   }
 });
 document.getElementById('stopBtn').addEventListener('click', () => {
@@ -150,19 +158,52 @@ document.getElementById('stopRecordBtn').addEventListener('click', () => {
 });
 
 function applyControls(delta) {
+  let manualInput = false;
+
   if (programMode && programInstance) {
     robot.currentDelta = delta;
     try {
       const result = programInstance.next();
-      if (result.done) programInstance = programFactory(); // reactive logic re-runs fresh; sequential logic loops
+      if (result.done) programInstance = programFactory();
     } catch (err) { /* keep sim alive on program errors */ }
   } else {
     const forward = keys['arrowup'] || keys['w'], backward = keys['arrowdown'] || keys['s'];
     const left = keys['arrowleft'] || keys['a'], right = keys['arrowright'] || keys['d'];
+    manualInput = forward || backward || left || right;
     robot.cmdThrottle = forward ? 1 : backward ? -1 : 0;
     robot.cmdSteer = left ? 1 : right ? -1 : 0;
     recordFrame(delta);
   }
+
+  if (!manualInput) {
+    const obstacleAhead = robot.lastDistance < 1.2;
+
+    if (obstacleAhead) {
+      obstacleCount += 1;
+      recoveryTimer = 0.35;
+      recoveryDirection *= -1;
+      robot.cmdThrottle = 0.8;
+      robot.cmdSteer = recoveryDirection;
+    } else if (recoveryTimer > 0) {
+      recoveryTimer = Math.max(0, recoveryTimer - delta);
+      if (recoveryTimer <= 0) {
+        robot.cmdThrottle = 1;
+        robot.cmdSteer = 0;
+      }
+    } else {
+      const dx = robot.chassisBody.position.x - 0;
+      const dz = robot.chassisBody.position.z - (-10);
+      const distToGoal = Math.sqrt(dx * dx + dz * dz);
+      if (distToGoal > 1.2) {
+        robot.cmdThrottle = 1;
+        robot.cmdSteer = dx > 0 ? -0.35 : 0.35;
+      } else {
+        robot.cmdThrottle = 0;
+        robot.cmdSteer = 0;
+      }
+    }
+  }
+
   robot.applyPhysics();
 }
 

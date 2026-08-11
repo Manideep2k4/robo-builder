@@ -40,6 +40,12 @@
   .statusRunning { color: #f2c94c; }
   .statusSuccess { color: #2ea043; }
   .statusFail { color: #d4552b; }
+  #learningPanel { padding: 14px; border-bottom: 1px solid #2b3542; background: #121b27; }
+  #learningPanel h3 { margin: 0 0 8px; font-size: 13px; color: #58a6ff; text-transform: uppercase; letter-spacing: 0.05em; }
+  #learningPanel p { margin: 0 0 8px; font-size: 12px; color: #cdd9e5; line-height: 1.5; }
+  #learningPanel .mini { font-size: 11px; color: #8b98a5; }
+  #mlBox { margin-top: 8px; padding: 8px; border-radius: 6px; background: #1c2530; border: 1px solid #2b3542; }
+  #mlBox strong { color: #f2c94c; }
 </style>
 </head>
 <body>
@@ -69,6 +75,12 @@
         <select id="pSensor"><option value="none">None</option><option value="ultrasonic" selected>Ultrasonic (narrow)</option><option value="wide">Wide-cone</option></select></div>
       <button id="rebuildBtn">Rebuild robot</button>
       <div id="specBox"></div>
+    </div>
+    <div id="learningPanel">
+      <h3>Learn robotics</h3>
+      <p>Robots need sensors, motors, power, and control logic. In this sim, the sensor checks distance, the motor provides force, and the body must stay balanced to move safely.</p>
+      <p class="mini">For kids: think of it like a small car that must avoid bumps, follow rules, and reach its goal.</p>
+      <div id="mlBox"><strong>ML mode:</strong> the robot learns from rewards and penalties to avoid crashes and reach the goal.</div>
     </div>
     <div id="savePanel">
       <h3>Save / load your design</h3>
@@ -106,6 +118,21 @@
   window.CANNON = CANNON;
 </script>
 <script src="https://unpkg.com/blockly/blockly.min.js"></script>
+
+<script>
+  window.addEventListener('load', () => {
+    const missing = [];
+    if (!window.THREE) missing.push('Three.js');
+    if (!window.CANNON) missing.push('Cannon');
+    if (!window.Blockly) missing.push('Blockly');
+    if (missing.length) {
+      const panel = document.getElementById('editorPanel');
+      if (panel) {
+        panel.innerHTML = '<div style="padding:16px;color:#ffb4b4;line-height:1.6;">The simulator could not load its libraries. Please refresh the page or check your internet connection. Once the libraries load, the robot lab will appear here.</div>';
+      }
+    }
+  });
+</script>
 
 <!-- Our own code, as real ES modules (import/export). type="module" is deferred
      automatically, so this runs after the three scripts above have loaded. -->

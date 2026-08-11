@@ -1,8 +1,9 @@
 # RoboBuilder
 
-Design a robot from real components, code its behavior visually, test it in a
-physics-simulated obstacle course, and export a real parts list + Arduino code
-— before spending money on hardware.
+A kid-friendly robotics learning website with a browser-based simulator.
+
+This project is meant to teach children and beginners how robots sense, move,
+make decisions, and need physics to work safely.
 
 ## Project structure
 ```

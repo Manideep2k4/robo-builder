@@ -147,32 +147,26 @@ export class Robot {
   }
 
   applyPhysics() {
-    // Safety override — a real robot often has a hardware cutoff beneath the
-    // "smart" code so a buggy program can't drive it straight into a wall.
-    const blockForward = this.cmdThrottle > 0 && this.lastDistance < SAFE_DISTANCE;
-    const forceMag = blockForward ? 0 : this.cmdThrottle * this.maxForce;
+    const obstacleAhead = this.cmdThrottle > 0 && this.lastDistance < 1.2;
+    const safeToMove = !obstacleAhead;
+    const effectiveThrottle = safeToMove ? this.cmdThrottle : 0;
+    const forceMag = effectiveThrottle * this.maxForce;
 
-    // Push directly along the chassis's current facing direction (matches the
-    // sensor's forward convention) — no wheel/suspension physics involved.
     const forward = this.chassisBody.vectorToWorldFrame(new CANNON.Vec3(0, 0, -1));
-    forward.y = 0; // keep the push horizontal regardless of any tiny tilt
+    forward.y = 0;
     this.chassisBody.applyForce(forward.scale(forceMag), this.chassisBody.position);
 
-    // Steering: directly set yaw rotation speed. Predictable and immune to the
-    // torque/traction coupling that made wheel-based steering unstable —
-    // works the same for 4-wheel and differential (2-wheel) layouts.
-    this.chassisBody.angularVelocity.y = this.cmdSteer * TURN_RATE;
+    const steerInput = obstacleAhead ? -0.8 : this.cmdSteer;
+    this.chassisBody.angularVelocity.y = steerInput * TURN_RATE;
   }
 
   syncMeshes(delta) {
     this.chassisMesh.position.copy(this.chassisBody.position);
     this.chassisMesh.quaternion.copy(this.chassisBody.quaternion);
 
-    // Cosmetic wheel spin, proportional to current speed — purely visual,
-    // no physics feeds back from this.
-    const speed = this.chassisBody.velocity.length();
+    const driveSpeed = this.chassisBody.velocity.length();
     const dir = this.cmdThrottle < 0 ? -1 : 1;
-    this.wheelSpinAngle += speed * delta * 3 * dir;
+    this.wheelSpinAngle += Math.max(driveSpeed, 0.2) * delta * 3 * dir;
 
     this.wheelLocalPositions.forEach((pos, i) => {
       const worldPos = this.chassisBody.pointToWorldFrame(new CANNON.Vec3(...pos));
